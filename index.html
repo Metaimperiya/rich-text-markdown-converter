@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rich Text Editor ↔ Markdown Converter</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <!-- Highlight.js for syntax highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/base16/black-metal-dark.min.css">
+
+  <style>
+    /* Tailwind-like utilities */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body, html {
+      font-family: "Inter", sans-serif;
+      height: 100%;
+      background: oklch(14.1% 0.005 285.823);
+      font-size: 90%;
+      color: #d4d4d8;
+    }
+
+    .bg-zinc-900 { background: #18181b; }
+    .bg-zinc-800 { background: #27272a; }
+    .bg-zinc-950 { background: #09090b; }
+    .text-zinc-300 { color: #d4d4d8; }
+    .text-zinc-200 { color: #e4e4e7; }
+    .text-zinc-100 { color: #f4f4f5; }
+    .text-indigo-400 { color: #818cf8; }
+    .text-indigo-300 { color: #a5b4fc; }
+    .border-zinc-700 { border-color: #3f3f46; }
+    .border-zinc-600 { border-color: #52525b; }
+
+    .h-full { height: 100%; }
+    .w-full { width: 100%; }
+    .max-w-full { max-width: 100%; }
+    .max-w-sm { max-width: 24rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-grow { flex-grow: 1; }
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .gap-6 { gap: 1.5rem; }
+    .gap-2 { gap: 0.5rem; }
+    .space-x-2 > * + * { margin-left: 0.5rem; }
+
+    .p-2 { padding: 0.5rem; }
+    .p-4 { padding: 1rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .sm\:p-6 { padding: 1.5rem; }
+    .lg\:p-8 { padding: 2rem; }
+
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mt-2 { margin-top: 0.5rem; }
+
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-t-lg { border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem; }
+    .rounded-b-lg { border-bottom-left-radius: 0.5rem; border-bottom-right-radius: 0.5rem; }
+    .rounded-2xl { border-radius: 1rem; }
+
+    .border { border-width: 1px; border-style: solid; }
+    .border-t-0 { border-top-width: 0; }
+
+    .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1); }
+
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .text-sm { font-size: 0.875rem; }
+    .text-lg { font-size: 1.125rem; }
+    .text-base { font-size: 1rem; }
+
+    .transition { transition-property: all; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+    .duration-300 { transition-duration: 300ms; }
+    .opacity-0 { opacity: 0; }
+
+    .antialiased { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-1 { gap: 0.25rem; }
+
+    .hover\:text-indigo-300:hover { color: #a5b4fc; }
+    .hover\:bg-zinc-700:hover { background: #3f3f46; }
+    .focus\:bg-zinc-600:focus { background: #52525b; }
+    .focus\:ring-2:focus { outline: 2px solid #818cf8; outline-offset: 2px; }
+    .focus\:ring-indigo-500:focus { outline-color: #6366f1; }
+    .focus\:outline-none:focus { outline: none; }
+
+    .focus-within\:ring-2:focus-within { outline: 2px solid #818cf8; outline-offset: 2px; }
+    .focus-within\:ring-indigo-500:focus-within { outline-color: #6366f1; }
+    .focus-within\:border-indigo-500:focus-within { border-color: #6366f1; }
+
+    .absolute { position: absolute; }
+    .fixed { position: fixed; }
+    .bottom-4 { bottom: 1rem; }
+    .right-4 { right: 1rem; }
+
+    .w-px { width: 1px; }
+    .h-5 { height: 1.25rem; }
+
+    .bg-indigo-500\/10 { background: rgba(99, 102, 241, 0.1); }
+    .text-indigo-400 { color: #818cf8; }
+
+    /* Rich Text Editor */
+    .rich-text-editor {
+      appearance: none;
+      outline: none;
+      border-width: 1px;
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+      line-height: 1.5;
+      min-height: 300px;
+      height: 100%;
+      transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+      overflow-y: auto;
+      color: #e4e4e7;
+    }
+
+    .rich-text-editor:focus {
+      border-color: #818cf8;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+    }
+
+    .rich-text-editor[contenteditable]:empty:before {
+      content: attr(placeholder);
+      pointer-events: none;
+      display: block;
+      color: #6b7280;
+    }
+
+    .rich-text-editor > *:first-child { margin-top: 0; }
+    .rich-text-editor h1, .rich-text-editor h2 {
+      border-bottom: 1px solid #334155;
+      padding-bottom: 0.3em;
+      margin-bottom: 0.5em;
+      margin-top: 1em;
+    }
+    .rich-text-editor h1 { font-size: 2em; font-weight: 700; }
+    .rich-text-editor h2 { font-size: 1.5em; font-weight: 600; }
+    .rich-text-editor h3 { font-size: 1.25em; font-weight: 600; margin-bottom: 0.5em; margin-top: 1em; }
+    .rich-text-editor h4 { font-size: 1em; font-weight: 600; margin-bottom: 0.5em; margin-top: 1em; }
+    .rich-text-editor h5 { font-size: 0.85em; font-weight: 600; margin-bottom: 0.5em; margin-top: 1em; }
+    .rich-text-editor h6 { font-size: 0.7em; font-weight: 600; margin-bottom: 0.5em; margin-top: 1em; }
+    .rich-text-editor p { margin-bottom: 1em; }
+    .rich-text-editor ul, .rich-text-editor ol { padding-left: 1.5rem; margin-bottom: 1em; }
+    .rich-text-editor ul { list-style-type: disc; }
+    .rich-text-editor ol { list-style-type: decimal; }
+    .rich-text-editor li { margin-bottom: 0.5em; }
+    .rich-text-editor a { color: #818cf8; text-decoration: underline; }
+    .rich-text-editor strong { font-weight: 700; }
+    .rich-text-editor em { font-style: italic; }
+
+    /* Toolbar buttons */
+    .toolbar-btn {
+      padding: 0.5rem;
+      border-radius: 0.375rem;
+      color: #94a3b8;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .toolbar-btn:hover { background: #3f3f46; }
+    .toolbar-btn:focus { background: #52525b; outline: 2px solid #818cf8; outline-offset: 2px; }
+
+    .toolbar-btn-text {
+      padding: 0.25rem 0.75rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border-radius: 0.375rem;
+      color: #94a3b8;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: "Inter", sans-serif;
+    }
+    .toolbar-btn-text:hover { background: #3f3f46; }
+    .toolbar-btn-text:focus { background: #52525b; outline: 2px solid #818cf8; outline-offset: 2px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #1e293b; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    #markdown-wrapper { height: 100%; }
+    #markdown-wrapper pre { height: 100%; }
+    #markdown-wrapper code {
+      display: block;
+      padding: 1rem;
+      overflow: auto;
+      outline: none;
+      height: 100%;
+      background: transparent !important;
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 0.875rem;
+      line-height: 1.7;
+      color: #d4d4d8;
+    }
+
+    /* Responsive */
+    @media (min-width: 1280px) {
+      .xl\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 768px) {
+      .sm\:p-6 { padding: 1rem; }
+      .lg\:p-8 { padding: 1rem; }
+      .grid { grid-template-columns: 1fr; }
+      .space-x-2 > * + * { margin-left: 0.25rem; }
+      .toolbar-btn-text { font-size: 0.75rem; padding: 0.15rem 0.5rem; }
+      .rich-text-editor { min-height: 200px; }
+      body { font-size: 80%; }
+    }
+
+    @media (max-width: 480px) {
+      .flex-wrap { flex-wrap: wrap; }
+      .gap-1 { gap: 0.25rem; }
+      .toolbar-btn { padding: 0.3rem; }
+      .toolbar-btn-text { font-size: 0.65rem; padding: 0.1rem 0.4rem; }
+      .rich-text-editor { min-height: 150px; padding: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<section class="bg-zinc-900 text-zinc-300 h-full flex flex-col antialiased">
+
+  <!-- Status Message -->
+  <div id="status" class="fixed bottom-4 right-4 max-w-sm rounded-2xl bg-zinc-900 text-zinc-100 shadow-lg px-4 py-3 text-sm font-medium transition-opacity duration-300 opacity-0 pointer-events-none">
+    Status message
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-grow w-full max-w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 flex-grow max-w-none">
+
+      <!-- Rich Text Editor Column -->
+      <div class="flex flex-col h-full">
+        <div class="flex justify-between items-center mb-2 flex-wrap gap-2">
+          <label class="text-lg font-semibold text-zinc-200" for="rich-text-editor">📝 Rich Text Editor</label>
+          <button id="copy-rich" class="text-sm font-medium text-indigo-400 hover:text-indigo-300 transition">📋 Copy HTML</button>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="bg-zinc-800 border border-zinc-700 rounded-t-lg p-2 flex flex-wrap items-center gap-1">
+          <button class="toolbar-btn" data-command="bold"><i class="fas fa-bold text-lg"></i></button>
+          <button class="toolbar-btn" data-command="italic"><i class="fas fa-italic text-lg"></i></button>
+          <button class="toolbar-btn" data-command="insertUnorderedList"><i class="fas fa-list-ul text-lg"></i></button>
+          <button class="toolbar-btn" data-command="insertOrderedList"><i class="fas fa-list-ol text-lg"></i></button>
+          <button class="toolbar-btn" data-command="createLink"><i class="fas fa-link text-lg"></i></button>
+
+          <div class="w-px h-5 bg-zinc-600"></div>
+
+          <button class="toolbar-btn-text" data-command="formatBlock" data-value="p">P</button>
+          <button class="toolbar-btn-text" data-command="formatBlock" data-value="h1">H1</button>
+          <button class="toolbar-btn-text" data-command="formatBlock" data-value="h2">H2</button>
+          <button class="toolbar-btn-text" data-command="formatBlock" data-value="h3">H3</button>
+          <button class="toolbar-btn-text" data-command="formatBlock" data-value="h4">H4</button>
+          <button class="toolbar-btn-text" data-command="formatBlock" data-value="h5">H5</button>
+          <button class="toolbar-btn-text" data-command="formatBlock" data-value="h6">H6</button>
+        </div>
+
+        <div id="rich-text-editor" class="rich-text-editor bg-zinc-800 border border-t-0 border-zinc-700 rounded-b-lg w-full flex-grow"
+             contenteditable="true"
+             placeholder="Start typing or paste rich text here...">
+          <h1>Welcome to the Editor</h1>
+          <p>This is a <strong>rich text editor</strong> with <em>Markdown</em> support.</p>
+          <ul>
+            <li>Edit on the left</li>
+            <li>See Markdown on the right</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Markdown Output Column -->
+      <div class="flex flex-col h-full">
+        <div class="flex justify-between items-center mb-2 flex-wrap gap-2">
+          <label class="text-lg font-semibold text-zinc-200" for="markdown-output"># Markdown</label>
+          <button id="copy-md" class="text-sm font-medium text-indigo-400 hover:text-indigo-300 transition">📋 Copy Markdown</button>
+        </div>
+
+        <div id="markdown-wrapper" class="w-full flex-grow rounded-lg border border-zinc-700 bg-zinc-800 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-indigo-500 transition overflow-hidden">
+          <pre class="h-full rounded-lg"><code id="markdown-output" class="language-markdown w-full h-full block overflow-auto outline-none" contenteditable="true" spellcheck="false"># Welcome to the Editor
+
+This is a **rich text editor** with *Markdown* support.
+
+- Edit on the left
+- See Markdown on the right</code></pre>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</section>
+
+<!-- Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/turndown/7.1.2/turndown.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/showdown/2.1.0/showdown.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const richTextEditor = document.getElementById("rich-text-editor");
+    const markdownOutput = document.getElementById("markdown-output");
+    const toolbar = document.querySelector(".bg-zinc-800.border.border-zinc-700.rounded-t-lg");
+    const copyRichBtn = document.getElementById("copy-rich");
+    const copyMdBtn = document.getElementById("copy-md");
+    const statusDiv = document.getElementById("status");
+
+    // Init highlight.js
+    hljs.highlightAll();
+
+    // Initialize converters
+    const turndownService = new TurndownService({
+      headingStyle: "atx",
+      codeBlockStyle: "fenced",
+      emDelimiter: "*",
+      bulletListMarker: "-"
+    });
+
+    const showdownConverter = new showdown.Converter({
+      tables: true,
+      simplifiedAutoLink: true,
+      strikethrough: true,
+      tasklists: true
+    });
+
+    let isUpdating = false;
+
+    // Convert Rich Text (HTML) to Markdown
+    const convertToMarkdown = () => {
+      if (isUpdating) return;
+      isUpdating = true;
+      const html = richTextEditor.innerHTML;
+      const markdown = turndownService.turndown(html);
+      markdownOutput.textContent = markdown;
+      hljs.highlightElement(markdownOutput);
+      requestAnimationFrame(() => { isUpdating = false; });
+    };
+
+    // Convert Markdown to Rich Text (HTML)
+    const convertToHtml = () => {
+      if (isUpdating) return;
+      isUpdating = true;
+      const markdown = markdownOutput.textContent;
+      const html = showdownConverter.makeHtml(markdown);
+      richTextEditor.innerHTML = html;
+      requestAnimationFrame(() => { isUpdating = false; });
+    };
+
+    // --- Event Listeners ---
+    richTextEditor.addEventListener("input", convertToMarkdown);
+    markdownOutput.addEventListener("input", () => {
+      convertToHtml();
+      hljs.highlightElement(markdownOutput);
+    });
+
+    // Paste handler for rich text
+    richTextEditor.addEventListener("paste", (e) => {
+      e.preventDefault();
+      let pasteHtml = e.clipboardData.getData("text/html");
+      const pasteText = e.clipboardData.getData("text/plain");
+
+      if (pasteHtml) {
+        const sanitizedHtml = DOMPurify.sanitize(pasteHtml, {
+          ALLOWED_TAGS: ["h1","h2","h3","h4","h5","h6","p","b","strong","i","em","ul","ol","li","a","br"],
+          ALLOWED_ATTR: ["href"]
+        });
+        if (sanitizedHtml) {
+          document.execCommand("insertHTML", false, sanitizedHtml);
+        } else {
+          document.execCommand("insertText", false, pasteText);
+        }
+      } else {
+        document.execCommand("insertText", false, pasteText);
+      }
+      convertToMarkdown();
+    });
+
+    // Paste handler for markdown
+    markdownOutput.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const text = e.clipboardData.getData("text/plain");
+      document.execCommand("insertText", false, text);
+    });
+
+    // --- Toolbar ---
+    toolbar.addEventListener("click", (e) => {
+      const button = e.target.closest("button");
+      if (!button || !button.dataset.command) return;
+
+      const command = button.dataset.command;
+      const value = button.dataset.value || null;
+
+      if (command === "createLink") {
+        const url = prompt("Enter the URL:");
+        if (url) document.execCommand(command, false, url);
+      } else {
+        document.execCommand(command, false, value);
+      }
+
+      richTextEditor.focus();
+      convertToMarkdown();
+    });
+
+    // --- Copy ---
+    const showStatus = (message) => {
+      statusDiv.textContent = message;
+      statusDiv.classList.remove("opacity-0");
+      setTimeout(() => statusDiv.classList.add("opacity-0"), 2000);
+    };
+
+    copyRichBtn.addEventListener("click", () => {
+      navigator.clipboard?.writeText(richTextEditor.innerHTML)
+        .then(() => showStatus("✅ Copied HTML!"))
+        .catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = richTextEditor.innerHTML;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showStatus("✅ Copied HTML!");
+        });
+    });
+
+    copyMdBtn.addEventListener("click", () => {
+      navigator.clipboard?.writeText(markdownOutput.textContent)
+        .then(() => showStatus("✅ Copied Markdown!"))
+        .catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = markdownOutput.textContent;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showStatus("✅ Copied Markdown!");
+        });
+    });
+
+    // Initial conversion
+    convertToMarkdown();
+  });
+</script>
+
+</body>
+</html>
